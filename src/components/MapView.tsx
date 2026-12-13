@@ -45,6 +45,8 @@ export function KakaoMap({ me, center, radius, places, selectedId, onSelect, onM
       level: LEVEL_BY_RADIUS[radius] ?? 5,
     })
     mapRef.current = map
+    const ro = new ResizeObserver(() => map.relayout())
+    ro.observe(divRef.current!)
     kakao.maps.event.addListener(map, 'dragend', () => {
       const c = map.getCenter()
       movedRef.current?.({ lat: c.getLat(), lng: c.getLng() })
@@ -129,7 +131,10 @@ export function LeafletMap({ me, center, radius, places, selectedId, onSelect, o
     })
     layerRef.current = L.layerGroup().addTo(map)
     mapRef.current = map
+    const ro = new ResizeObserver(() => map.invalidateSize())
+    ro.observe(divRef.current!)
     return () => {
+      ro.disconnect()
       map.remove()
       mapRef.current = null
     }

@@ -1,6 +1,12 @@
 import { forwardRef } from 'react'
+import { tagsFor } from '../data/keywords'
 import { formatDistance } from '../lib/geo'
-import { CUISINE_EMOJI, PRICE_LABEL, type Place } from '../types'
+import { CUISINE_EMOJI, PRICE_LABEL, type Cuisine, type Place } from '../types'
+
+const TILE_HUE: Record<Cuisine, number> = {
+  한식: 18, 일식: 350, 양식: 35, 중식: 0, 분식: 330, 아시안: 140,
+  '치킨·버거': 40, 카페: 25, 술집: 210, 기타: 240,
+}
 
 interface Props {
   place: Place
@@ -14,55 +20,70 @@ export const PlaceCard = forwardRef<HTMLLIElement, Props>(function PlaceCard(
   ref,
 ) {
   const directions = `https://map.kakao.com/link/to/${encodeURIComponent(p.name)},${p.lat},${p.lng}`
+  const tags = tagsFor(p)
+  const stop = (e: React.MouseEvent) => e.stopPropagation()
   return (
     <li ref={ref} className={`card${selected ? ' card--selected' : ''}`} onClick={onSelect}>
-      <div className="card-main">
-        <div className="card-title">
-          <span className="emoji">{CUISINE_EMOJI[p.cuisine]}</span>
-          <strong>{p.name}</strong>
+      <div className="card-row">
+        <div className="tile" style={{ '--h': TILE_HUE[p.cuisine] } as React.CSSProperties}>
+          {CUISINE_EMOJI[p.cuisine]}
         </div>
-        <div className="card-meta">
-          {p.cuisine} · {p.sub} ·{' '}
-          <button
-            className="price-tag"
-            onClick={(e) => {
-              e.stopPropagation()
-              onEditPrice()
-            }}
-            title="금액대 수정"
-          >
-            {PRICE_LABEL[p.price]}
-            <small>{p.priceEdited ? ' ✓' : ' 추정'}</small>
-          </button>
+        <div className="card-body">
+          <strong className="card-name">{p.name}</strong>
+          <div className="card-meta">
+            <span>{p.cuisine}</span>
+            {p.sub && p.sub !== p.cuisine && <span>{p.sub}</span>}
+            <button
+              className="price"
+              onClick={(e) => {
+                stop(e)
+                onEditPrice()
+              }}
+              title={p.priceEdited ? '내가 고친 금액대' : '업종으로 추정한 금액대 · 눌러서 수정'}
+            >
+              {PRICE_LABEL[p.price]}
+              {!p.priceEdited && <i>추정</i>}
+            </button>
+          </div>
+          {tags.length > 0 && (
+            <div className="tags">
+              {tags.map((t) => (
+                <span key={t.id}>#{t.label}</span>
+              ))}
+            </div>
+          )}
         </div>
-        {selected && (
-          <div className="card-actions">
-            <a href={directions} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-              🧭 길찾기
+        <div className="eta">
+          <div className="eta-walk">
+            <b>{p.walkMin}</b>분
+          </div>
+          <div className="eta-sub">
+            {formatDistance(p.distance)}
+            {p.walkMin > 15 && <> · 🚗{p.carMin}분</>}
+          </div>
+        </div>
+      </div>
+
+      {selected && (
+        <div className="card-more">
+          {p.address && <p className="addr">{p.address}</p>}
+          <div className="actions">
+            <a className="act act--primary" href={directions} target="_blank" rel="noreferrer" onClick={stop}>
+              길찾기
             </a>
             {p.url && (
-              <a href={p.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-                {p.url.includes('openstreetmap.org') ? '🗺️ 지도정보' : 'ℹ️ 상세정보'}
+              <a className="act" href={p.url} target="_blank" rel="noreferrer" onClick={stop}>
+                {p.url.includes('openstreetmap.org') ? '지도 정보' : '상세 정보'}
               </a>
             )}
             {p.phone && (
-              <a href={`tel:${p.phone}`} onClick={(e) => e.stopPropagation()}>
-                📞 전화
+              <a className="act" href={`tel:${p.phone}`} onClick={stop}>
+                전화
               </a>
             )}
-            <span className="addr">{p.address}</span>
           </div>
-        )}
-      </div>
-      <div className="card-time">
-        <div className="walk">
-          🚶 <b>{p.walkMin}</b>분
         </div>
-        <div className="sub">
-          {formatDistance(p.distance)}
-          {p.walkMin > 15 && <> · 🚗 {p.carMin}분</>}
-        </div>
-      </div>
+      )}
     </li>
   )
 })
