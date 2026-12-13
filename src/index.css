@@ -24,12 +24,7 @@ button, select { font: inherit; color: inherit; }
 .banner--warn { background: #ffe1da; color: #8a2410; cursor: pointer; }
 
 .map-wrap { position: relative; margin: 0 16px; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
-.map { width: 100%; height: 38dvh; min-height: 240px; }
-.map--sample { position: relative; background: var(--card);
-  background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
-  background-size: 32px 32px; overflow: hidden; }
-.sample-radius { position: absolute; inset: 5%; border-radius: 50%; border: 1px dashed var(--accent); background: rgba(255, 90, 54, .05); }
-.sample-badge { position: absolute; right: 8px; bottom: 8px; font-size: 11px; color: var(--muted); }
+.map { width: 100%; height: 38dvh; min-height: 240px; z-index: 0; }
 .research { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: var(--card); color: var(--accent);
   border: 1px solid var(--accent); border-radius: 999px; padding: 6px 14px; font-weight: 600; box-shadow: 0 2px 8px rgba(0,0,0,.15); z-index: 30; cursor: pointer; }
 
@@ -38,6 +33,9 @@ button, select { font: inherit; color: inherit; }
 .marker { display: inline-flex; align-items: center; gap: 4px; background: #fff; color: #1c1c1e; border: 2px solid var(--accent);
   border-radius: 999px; padding: 2px 6px; font-size: 15px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.25); white-space: nowrap; }
 .marker--abs { position: absolute; transform: translate(-50%, -50%); }
+.me-dot--abs { position: absolute; }
+.leaflet-container { font: inherit; }
+.leaflet-control-attribution { font-size: 10px; }
 .marker--selected { background: var(--accent); color: #fff; font-size: 17px; padding: 3px 10px; }
 .marker b { font-size: 13px; }
 

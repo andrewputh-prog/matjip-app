@@ -9,6 +9,18 @@
 - 가게를 누르면 🧭 길찾기(카카오맵), ℹ️ 상세정보, 📞 전화 버튼이 나옵니다.
 - 홈 화면에 추가하면 앱처럼 실행됩니다(PWA).
 
+## 🗺️ 지도와 데이터
+
+| 모드 | 언제 | 지도 | 맛집 데이터 |
+|---|---|---|---|
+| **OpenStreetMap (기본)** | 카카오 키가 없을 때 | OpenStreetMap (Leaflet) | OpenStreetMap에 등록된 실제 음식점·카페 (Overpass API) |
+| 카카오 | `VITE_KAKAO_JS_KEY`가 있을 때 | 카카오맵 | 카카오 장소 검색 |
+| 샘플 | 데이터 서버에 연결하지 못했을 때 | (현재 지도) | 가상의 가게 25곳 |
+
+OpenStreetMap 모드는 키나 가입 없이 바로 동작합니다. 다만 OSM은 자원봉사자가 만드는 지도라서,
+서울 도심은 꽤 많이 등록돼 있지만 지역에 따라 빠진 가게가 많을 수 있습니다. 종류는 OSM의
+`cuisine` 태그로 나누고, 태그가 없으면 가게 이름(예: "칼국수", "반점")으로 추측합니다(`src/lib/osm.ts`).
+
 ## 📱 바로 쓰기 (GitHub Pages)
 
 **https://andrewputh-prog.github.io/matjip-app/** 를 폰에서 열고 "홈 화면에 추가"를 누르세요.
@@ -20,7 +32,7 @@
 2. 카카오 개발자 콘솔 **플랫폼 → Web 사이트 도메인**에 `https://andrewputh-prog.github.io`를 등록합니다.
 3. **Actions** 탭에서 "Deploy to GitHub Pages"를 다시 실행(Re-run)합니다.
 
-키가 없으면 샘플 모드로 배포됩니다.
+키가 없으면 OpenStreetMap 모드로 동작합니다.
 
 ## 1. 카카오 키 발급 (무료)
 
@@ -35,7 +47,7 @@
    VITE_KAKAO_JS_KEY=복사한_자바스크립트_키
    ```
 
-키가 없거나 SDK를 불러오지 못하면 **샘플 모드**(가상의 가게 데이터)로 동작합니다.
+키가 없거나 SDK를 불러오지 못하면 **OpenStreetMap 모드**로 동작합니다.
 
 ## 2. 실행
 
@@ -65,6 +77,7 @@ npm run build          # dist/ 에 배포용 파일 생성
 
 | 파일 | 역할 |
 |---|---|
+| `src/lib/osm.ts` | OpenStreetMap(Overpass) 검색, 태그를 종류로 분류 |
 | `src/lib/kakao.ts` | 카카오 SDK 로더, 반경 검색(음식점 FD6 + 카페 CE7, 페이지네이션) |
 | `src/lib/classify.ts` | 카테고리를 종류로 분류, 금액대 추정 |
 | `src/lib/geo.ts` | 위치 추적, 거리와 도보·차량 시간 계산 |

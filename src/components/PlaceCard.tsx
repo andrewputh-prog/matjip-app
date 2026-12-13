@@ -42,7 +42,7 @@ export const PlaceCard = forwardRef<HTMLLIElement, Props>(function PlaceCard(
             </a>
             {p.url && (
               <a href={p.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>
-                ℹ️ 상세정보
+                {p.url.includes('openstreetmap.org') ? '🗺️ 지도정보' : 'ℹ️ 상세정보'}
               </a>
             )}
             {p.phone && (

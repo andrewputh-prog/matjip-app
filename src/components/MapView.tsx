@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef } from 'react'
-import { haversine } from '../lib/geo'
+import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
 import { CUISINE_EMOJI, type LatLng, type Place } from '../types'
 
 interface Props {
@@ -96,39 +97,80 @@ export function KakaoMap({ me, center, radius, places, selectedId, onSelect, onM
   return <div ref={divRef} className="map" />
 }
 
-/** API 키가 없을 때 쓰는 간이 지도 (상대 위치만 표시) */
-export function SampleMap({ me, center, radius, places, selectedId, onSelect }: Props) {
-  const mPerLat = 111320
-  const mPerLng = 111320 * Math.cos((center.lat * Math.PI) / 180)
-  const toPct = (p: LatLng) => ({
-    left: 50 + (((p.lng - center.lng) * mPerLng) / radius) * 45,
-    top: 50 - (((p.lat - center.lat) * mPerLat) / radius) * 45,
-  })
-  const meP = toPct(me)
-  return (
-    <div className="map map--sample">
-      <div className="sample-radius" />
-      <span className="sample-badge">샘플 지도</span>
-      {haversine(me, center) <= radius * 1.1 && (
-        <div className="me-dot" style={{ left: `${meP.left}%`, top: `${meP.top}%`, position: 'absolute' }} />
-      )}
-      {places.map((p) => {
-        const { left, top } = toPct(p)
-        if (left < 0 || left > 100 || top < 0 || top > 100) return null
-        const selected = p.id === selectedId
-        return (
-          <button
-            key={p.id}
-            className={`marker marker--abs${selected ? ' marker--selected' : ''}`}
-            style={{ left: `${left}%`, top: `${top}%`, zIndex: selected ? 10 : 1 }}
-            onClick={() => onSelect(p.id)}
-            title={p.name}
-          >
-            <span>{CUISINE_EMOJI[p.cuisine]}</span>
-            {selected && <b>{p.name}</b>}
-          </button>
-        )
-      })}
-    </div>
-  )
+const ZOOM_BY_RADIUS: Record<number, number> = { 500: 16, 1000: 15, 2000: 14, 3000: 13 }
+
+function markerHtml(p: Place, selected: boolean): string {
+  const name = selected ? `<b>${p.name.replace(/[<>&]/g, '')}</b>` : ''
+  return `<div class="marker marker--abs${selected ? ' marker--selected' : ''}"><span>${CUISINE_EMOJI[p.cuisine]}</span>${name}</div>`
+}
+
+/** OpenStreetMap 지도 (Leaflet, 키 불필요) */
+export function LeafletMap({ me, center, radius, places, selectedId, onSelect, onMoved }: Props) {
+  const divRef = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<L.Map | null>(null)
+  const layerRef = useRef<L.LayerGroup | null>(null)
+  const fixedRef = useRef<{ me?: L.Marker; circle?: L.Circle }>({})
+  const movedRef = useRef(onMoved)
+  movedRef.current = onMoved
+
+  useEffect(() => {
+    const map = L.map(divRef.current!, { zoomControl: false, attributionControl: true }).setView(
+      [center.lat, center.lng],
+      ZOOM_BY_RADIUS[radius] ?? 15,
+    )
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map)
+    map.attributionControl.setPrefix(false)
+    map.on('dragend', () => {
+      const c = map.getCenter()
+      movedRef.current?.({ lat: c.lat, lng: c.lng })
+    })
+    layerRef.current = L.layerGroup().addTo(map)
+    mapRef.current = map
+    return () => {
+      map.remove()
+      mapRef.current = null
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    const map = mapRef.current!
+    fixedRef.current.circle?.remove()
+    fixedRef.current.circle = L.circle([center.lat, center.lng], {
+      radius, weight: 1, color: '#ff5a36', opacity: 0.6, fillColor: '#ff5a36', fillOpacity: 0.05, interactive: false,
+    }).addTo(map)
+    // 검색 반경 전체가 화면에 들어오도록
+    map.fitBounds(fixedRef.current.circle.getBounds(), { padding: [8, 8] })
+  }, [center, radius])
+
+  useEffect(() => {
+    fixedRef.current.me?.remove()
+    fixedRef.current.me = L.marker([me.lat, me.lng], {
+      icon: L.divIcon({ className: '', html: '<div class="me-dot me-dot--abs"></div>', iconSize: [0, 0] }),
+      interactive: false,
+      zIndexOffset: 500,
+    }).addTo(mapRef.current!)
+  }, [me])
+
+  useEffect(() => {
+    const layer = layerRef.current!
+    layer.clearLayers()
+    for (const p of places) {
+      const selected = p.id === selectedId
+      L.marker([p.lat, p.lng], {
+        icon: L.divIcon({ className: '', html: markerHtml(p, selected), iconSize: [0, 0] }),
+        zIndexOffset: selected ? 1000 : 0,
+        title: p.name,
+      })
+        .on('click', () => onSelect(p.id))
+        .addTo(layer)
+    }
+    const sel = places.find((p) => p.id === selectedId)
+    if (sel) mapRef.current!.panTo([sel.lat, sel.lng])
+  }, [places, selectedId, onSelect])
+
+  return <div ref={divRef} className="map" />
 }

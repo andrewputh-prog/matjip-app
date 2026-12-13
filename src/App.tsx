@@ -1,25 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { FilterBar } from './components/FilterBar'
-import { KakaoMap, SampleMap } from './components/MapView'
+import { KakaoMap, LeafletMap } from './components/MapView'
 import { PlaceCard } from './components/PlaceCard'
 import { PriceEditSheet } from './components/PriceEditSheet'
 import { mockPlacesAround } from './data/mockPlaces'
 import { haversine, useGeolocation } from './lib/geo'
 import { KAKAO_KEY, loadKakao, searchNearby } from './lib/kakao'
+import { searchNearbyOSM } from './lib/osm'
 import { applyFilters, enrich, loadOverrides, saveOverrides, type Filters } from './lib/places'
 import type { Cuisine, LatLng, PriceTier, RawPlace } from './types'
 
-type Mode = 'loading' | 'kakao' | 'sample'
+type Mode = 'loading' | 'kakao' | 'osm'
 
 export default function App() {
   const { pos: me, status: geoStatus } = useGeolocation()
-  const [mode, setMode] = useState<Mode>(KAKAO_KEY ? 'loading' : 'sample')
+  const [mode, setMode] = useState<Mode>(KAKAO_KEY ? 'loading' : 'osm')
   const [notice, setNotice] = useState<string | null>(null)
   const [center, setCenter] = useState<LatLng | null>(null)
   const [pendingCenter, setPendingCenter] = useState<LatLng | null>(null)
   const [radius, setRadius] = useState(1000)
   const [raw, setRaw] = useState<RawPlace[]>([])
   const [searching, setSearching] = useState(false)
+  const [usingSample, setUsingSample] = useState(false)
   const [overrides, setOverrides] = useState(loadOverrides)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -37,8 +39,8 @@ export default function App() {
     loadKakao()
       .then(() => setMode('kakao'))
       .catch((e: Error) => {
-        setNotice(`${e.message} 샘플 데이터로 보여드려요.`)
-        setMode('sample')
+        setNotice(`${e.message} OpenStreetMap으로 보여드려요.`)
+        setMode('osm')
       })
   }, [])
 
@@ -50,15 +52,22 @@ export default function App() {
   // 검색
   useEffect(() => {
     if (!center || mode === 'loading') return
-    if (mode === 'sample') {
-      setRaw(mockPlacesAround(center))
-      return
-    }
     let cancelled = false
     setSearching(true)
-    searchNearby(center, radius)
-      .then((r) => !cancelled && setRaw(r))
-      .catch((e: Error) => !cancelled && setNotice(e.message))
+    const search = mode === 'kakao' ? searchNearby : searchNearbyOSM
+    search(center, radius)
+      .then((r) => {
+        if (cancelled) return
+        setRaw(r)
+        setUsingSample(false)
+      })
+      .catch((e: Error) => {
+        if (cancelled) return
+        // 실패하면 샘플 데이터라도 보여준다
+        setNotice(`${e.message} 잠시 샘플 데이터를 보여드려요. ◎ 내 위치를 눌러 다시 시도할 수 있어요.`)
+        setRaw(mockPlacesAround(center))
+        setUsingSample(true)
+      })
       .finally(() => !cancelled && setSearching(false))
     return () => {
       cancelled = true
@@ -105,7 +114,7 @@ export default function App() {
     )
   }
 
-  const MapComp = mode === 'kakao' ? KakaoMap : SampleMap
+  const MapComp = mode === 'kakao' ? KakaoMap : LeafletMap
 
   return (
     <div className="app">
@@ -114,8 +123,9 @@ export default function App() {
         <button
           className="locate"
           onClick={() => {
-            setCenter(me)
+            setCenter({ ...me })
             setPendingCenter(null)
+            setNotice(null)
           }}
           title="내 위치에서 다시 찾기"
         >
@@ -126,9 +136,7 @@ export default function App() {
       {(geoStatus === 'denied' || geoStatus === 'unavailable') && (
         <div className="banner">위치 권한이 없어 기본 위치(강남역) 기준으로 보여드려요.</div>
       )}
-      {mode === 'sample' && !notice && (
-        <div className="banner">샘플 모드: 가상의 가게 데이터예요. 카카오 키를 넣으면 실제 맛집이 나와요.</div>
-      )}
+      {usingSample && !notice && <div className="banner">샘플 데이터(가상의 가게)를 보여주고 있어요.</div>}
       {notice && (
         <div className="banner banner--warn" onClick={() => setNotice(null)}>
           {notice}
